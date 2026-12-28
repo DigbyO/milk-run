@@ -1,10 +1,10 @@
 # The Milk Run
 
-You've run out of milk. It's three and a half miles to the Spar, and the whole village is dead.
+You've run out of milk. It's just over a mile to the Spar, and the whole village is dead.
 
 **[Play it here](https://digbyo.github.io/milk-run/)**
 
-It runs in the browser on a phone or a computer. Hold a phone sideways and take it off silent. It starts after about 2.5 MB and fetches the road as you drive, about 34 MB if you get all the way to the Spar.
+It runs in the browser on a phone or a computer. Hold a phone sideways and take it off silent. It starts after about 3 MB and fetches the road as you drive, about 37 MB if you get all the way to the Spar.
 
 | Keyboard | |
 |---|---|
