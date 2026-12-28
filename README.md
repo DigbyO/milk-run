@@ -4,7 +4,7 @@ You've run out of milk. It's three and a half miles to the Spar, and the whole v
 
 **[Play it here](https://digbyo.github.io/milk-run/)**
 
-It runs in the browser on a phone or a computer. On a phone, turn it sideways and take it off silent. It's about 38 MB, so it's best on wifi the first time.
+It runs in the browser on a phone or a computer. On a phone, turn it sideways and take it off silent. It's about 29 MB, so it's best on wifi the first time.
 
 | Keyboard | |
 |---|---|
