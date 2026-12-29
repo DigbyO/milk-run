@@ -53,7 +53,7 @@ dl{display:flex;flex-wrap:wrap;justify-content:center;gap:1.2em 2.6em;margin-bot
 <div class="scr" id="pscr"><h1>Paused</h1><button id="resume">Carry on</button></div>
 <div class="scr" id="lscr"><span id="lt">Warming the engine up…</span><div id="lbar"><b id="lb"></b></div></div>
 </div>
-<script>window.MR_NET={v:"5593f9fa6a",n:38}</script>
+<script>window.MR_NET={v:"339c6c6da6",n:38}</script>
 <script>/* THE MILK RUN: world renderer.
    Each filmed frame is laid over a smooth road with a side to the left and right of it
    (src/road_shape.py works those out), with its sky a long way behind. The camera flies
@@ -159,8 +159,8 @@ in vec2 vUV;in vec4 vC;in vec3 vM;in vec3 vP;uniform sampler2D uImg;out vec4 o;
 ${LIGHT}
 void main(){
   float a;vec3 c;
-  if(vM.x<.5){vec4 t=texture(uImg,vUV);a=t.a*vC.a;if(a<.01)discard;c=pow(t.rgb,vec3(2.1))*vC.rgb;c=shade(c,vP,0.);}
-  else if(vM.x>3.5){vec4 t=texture(uImg,vUV);o=vec4(t.rgb*vC.rgb*t.a*vC.a,0.);return;}
+  if(vM.x<.5){vec4 t=texture(uImg,vUV);a=t.a*vC.a;if(a<.01)discard;c=pow(min(t.rgb/t.a,1.),vec3(2.1))*vC.rgb;c=shade(c,vP,0.);}
+  else if(vM.x>3.5){vec4 t=texture(uImg,vUV);o=vec4(t.rgb*vC.rgb*vC.a,0.);return;}
   else if(vM.x<1.5){vec2 q=vUV*2.-1.;float r=dot(q,q);a=smoothstep(1.,.15,r)*vC.a;c=vC.rgb;}            // soft shadow
   else if(vM.x<2.5){vec2 q=vUV*2.-1.;float r=length(q);a=smoothstep(1.,.62,r)*vC.a;c=shade(vC.rgb,vP,0.);} // drop
   else{vec2 q=vUV*2.-1.;float r=length(q);a=pow(max(0.,1.-r),2.2)*vC.a;o=vec4(vC.rgb*a,0.);return;}         // glow
@@ -234,7 +234,7 @@ class World{
     this.fb=[0,1,2,3].map(()=>{const c=this.hf?T(gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,gl.LINEAR):T(gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR),z=T(gl.DEPTH_COMPONENT24,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,gl.NEAREST),f=gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,c,0);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,z,0);return{c,z,f}});
   }
-  image(name,bmp){const gl=this.gl,t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);gl.generateMipmap(gl.TEXTURE_2D);
+  image(name,bmp){const gl=this.gl,t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);this.sprTex[name]=t}
   async load(k){if(k<0||k>=this.N||this.tex.has(k)||this.pending.has(k))return;this.pending.add(k);
     try{const r=await this.road.get(k),b=await createImageBitmap(r.img),gl=this.gl,T=(i,w,h,f,d)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);if(d)gl.texImage2D(gl.TEXTURE_2D,0,i,w,h,0,f,gl.UNSIGNED_BYTE,d);else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,b);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
@@ -344,7 +344,7 @@ const FS_RIG=`#version 300 es
 precision highp float;
 in vec2 vUV;in vec3 vP;in float vS;uniform sampler2D uImg;uniform vec4 uTint;uniform float uFlatOut;out vec4 o;
 ${LIGHT}
-void main(){vec4 t=texture(uImg,vUV);float a=smoothstep(.10,.80,t.a);if(a<.02)discard;vec3 c=pow(t.rgb,vec3(2.1))*uTint.rgb*vS;
+void main(){vec4 t=texture(uImg,vUV);float a=smoothstep(.10,.80,t.a);if(a<.02)discard;vec3 c=pow(min(t.rgb/t.a,1.),vec3(2.1))*uTint.rgb*vS;
   if(uFlatOut>.5){o=vec4(pow(c,vec3(1./2.1))*a,a);return;}
   a*=uTint.a;o=vec4(shade(c,vP,0.)*a,a);}`;
 
@@ -407,14 +407,18 @@ function pose(M,Z,H,gp,o){const J=Z.piv,t=o.t,sd=H.sd,w=o.walk===undefined?1:o.w
     F[i]=-(H.up?4*Math.sin(TAU*pL+i):8+7*Math.sin(TAU*(pL+ph)-.8))*go-re*(H.up?8:22);W[i]=(H.up?12:9)*Math.sin(TAU*(pL+ph)-1.5)*go+re*16*Math.sin(t*8.5+i*1.7+sd)+4*wob(t*1.5,sd+i*5);UZ[i]=-roll*.55+3*Math.sin(TAU*pL-1+i)*go+(i?-1:1)*re*(H.up?2:7)}
   if(st){let s=sd;const tr=()=>Math.sin(t*47+(s=(s*1.7+1.3)%9)*3)*3.2*st;pit+=-26*st+tr();hx-=24*st+tr();hz+=tr()*2;for(let i=0;i<2;i++){U[i]=mix(U[i],H.up?-24:-58,st)+tr();F[i]-=(H.up?6:26)*st+tr();UY[i]=(i?-1:1)*48*st;UZ[i]=mix(UZ[i],0,st)+tr();K[i]+=12*st;L[i]+=5*st;W[i]+=tr()*4}}
   if(o.cling){const b=o.butt||0,sh=o.sway||0;pit=34+b*26+3*Math.sin(t*6);roll=sh*14+4*Math.sin(t*4.3);hx=-40+b*46+5*Math.sin(t*9);hz=9*Math.sin(t*5.1)+sh*10;hy=12*Math.sin(t*3.3);for(let i=0;i<2;i++){U[i]=(H.up?-58:-92)-pit*.9+7*Math.sin(t*7+i*2.4);F[i]=(H.up?-8:-24)-8*Math.sin(t*8+i*3);UZ[i]=sh*10;UY[i]=(i?-1:1)*(34+6*Math.sin(t*5+i));W[i]=-30+12*Math.sin(t*11+i*2);L[i]=18+16*Math.sin(t*8+i*3.1);K[i]=38+26*Math.sin(t*8+i*3.1+1)}}
-  let gx=0,gz=0;
+  // one of them won't put her drink down
+  if(Z.hold!==undefined){const i=Z.hold,b=o.cling?1:0;U[i]=-pit*.45-re*8-b*14+3*Math.sin(TAU*pL)*go;F[i]=-re*5+4*Math.sin(t*1.7+sd);UY[i]*=.25;UZ[i]=-roll*.5-6*re*Math.abs(Math.sin(t*2.6+sd))+3*wob(t,sd);W[i]=5*wob(t*1.2,sd)}
+  let gx=0,gz=0;const FZ=[0,0];
   if(fl){const a=clamp(fl,0,1),e=a*a*(1.6-.6*a),k=o.kind;const f=sst(0,.18,a)*(1-sst(.5,1,a));
     const dir=H.leg?-1:1,low=dir>0?1:0;
     if(k===1){const kn=sst(0,.42,a),tp=sst(.42,1,a);for(let i=0;i<2;i++){K[i]=mix(K[i],104+i*12,kn);L[i]=mix(L[i],30-i*14,kn);U[i]=mix(U[i],i===low?-62:-24,a);F[i]-=34*a;UZ[i]=mix(UZ[i],(i?-1:1)*(i===low?-8:22),tp)}pit=mix(pit,24,a);roll*=1-a;hx+=20*a;hz=mix(hz,-dir*16,tp);gz=dir*80*tp*tp*(1.7-.7*tp)}
     else{pit-=20*f;hx+=-24*f;gx=-14*f;gz=dir*86*e;roll=mix(roll,dir*9,a);for(let i=0;i<2;i++){U[i]=mix(U[i],-66-18*i,f)*(1-.55*sst(.5,1,a));UZ[i]+=(i?-1:1)*(34*f+(i===low?-14:30)*sst(.5,1,a));F[i]-=26*a;K[i]=mix(K[i],i===H.leg?64:14,sst(.1,.8,a));L[i]=mix(L[i],i===H.leg?40:4,sst(.1,.8,a))}hz=mix(hz,dir*14,sst(.5,1,a));hx+=16*a}}
+  // photographed with their arms straight down: swung forward they'd go edge-on and vanish, so past a point they lift outwards instead
+  if(Z.down)for(let i=0;i<2;i++){if(i===Z.hold)continue;const s=(i?-1:1)*(i===H.leg||o.cling?1:.72),e=Math.max(0,-U[i]-20),f=Math.max(0,-F[i]-12);if(e)U[i]=-20;UZ[i]+=s*e*(o.cling?.62:.85);if(f)F[i]=-12;FZ[i]=s*(f*1.1+re*(34+9*Math.sin(t*4.3+i*2+sd))+(o.cling?84+8*Math.sin(t*5.3+i*2.1):0)+st*30)*(1-.6*fl);UY[i]*=.2;W[i]*=.6}
   joint(M,0,-1,J[0],gx*DEG,5*cL*go*DEG,(-3.2*sL*go*(1-.4*d)+gz)*DEG);
   joint(M,1,0,J[1],pit*DEG,yaw*DEG,roll*DEG);joint(M,2,1,J[2],hx*DEG,hy*DEG,(-roll*.55+hz)*DEG);
-  for(let i=0;i<2;i++){const u=3+i*3,l=9+i*3;joint(M,u,1,J[u],U[i]*DEG,UY[i]*DEG,UZ[i]*DEG);joint(M,u+1,u,J[u+1],F[i]*DEG,0,0);joint(M,u+2,u+1,J[u+2],W[i]*DEG,0,W[i]*.4*DEG);
+  for(let i=0;i<2;i++){const u=3+i*3,l=9+i*3;joint(M,u,1,J[u],U[i]*DEG,UY[i]*DEG,UZ[i]*DEG);joint(M,u+1,u,J[u+1],F[i]*DEG,0,FZ[i]*DEG);joint(M,u+2,u+1,J[u+2],W[i]*DEG,0,W[i]*.4*DEG);
     joint(M,l,0,J[l],-L[i]*DEG,Y[i]*.5*DEG,S[i]*DEG);joint(M,l+1,l,J[l+1],K[i]*DEG,0,0);joint(M,l+2,l+1,J[l+2],-A[i]*DEG,Y[i]*.5*DEG,0)}
   joint(M,15,0,J[15],-(Math.max(L[0],L[1])*.16)*DEG,0,(4.5*Math.sin(TAU*pL-1.1)*H.lurch*go)*DEG);for(let i=0;i<12;i++)M[192+i]=M[204+i]=M[i];
   // plant whatever is lowest on the road
@@ -438,8 +442,11 @@ function burstPose(M,P){for(const q of P){const[x,y,z]=q.ax,c=Math.cos(q.a),s=Ma
 /* THE MILK RUN: the game. Units: 1u = 0.54 m. Filmed from 1.36 m up. */
 const $=i=>document.getElementById(i),clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,sst=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 const MPH=1.02,U_MILE=1609.34/.54,rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
-const ROWS=['farmer','granny','roadman','vicar','milkman','cyclist','lollipop','lad','copper'];
-const lc=t=>t[0].toLowerCase()+t.slice(1),NZ=ROWS.length,anyone=()=>Math.random()*NZ|0;
+const ROWS=['farmer','granny','roadman','vicar','milkman','cyclist','lollipop','lad','copper',
+  'sandals','blouse','sunhat','checks','polo','tie','wine','gilet','linen'];
+const lc=t=>t[0].toLowerCase()+t.slice(1),NZ=ROWS.length;
+// everybody gets a turn before anybody comes round again
+let hat=[];const anyone=()=>{if(!hat.length){hat=ROWS.map((_,i)=>i);for(let i=NZ;i>1;){const j=Math.random()*i--|0;[hat[i],hat[j]]=[hat[j],hat[i]]}}return hat.pop()};
 const GRADES=[[18,'CLOTTED CREAM'],[12,'GOLD TOP'],[8,'FULL FAT'],[5,'SEMI-SKIMMED'],[3,'SKIMMED']];
 // NIGHT, HARD, DAISY: how far along things happen. CUT: from outside, the corner is seen from the cab. TURN: the junction, kept clear because you can't see round it
 const FINISH=4030,LEFT=-2.3,RIGHT=7.0,NIGHT=[900,2700],HARD=1650,DAISY=3040,TURN=[2850,2995],CUT=[2902,2994];
@@ -473,7 +480,7 @@ class Sound{
 class Game{
   constructor(D){this.D=D;this.mode='load';this.keys={};this.snd=new Sound();this.t=0;this.best=0;try{this.best=+localStorage.getItem('milkrun')||0}catch(e){}
     this.road=D.road;this.world=new World($('gl'),D);this.glass=$('glass');this.gx=this.glass.getContext('2d');this.dial=$('dial');this.dx=this.dial.getContext('2d');this.touch=matchMedia('(pointer:coarse)').matches||/[?&]touch/.test(location.search);this.q=this.touch?.72:1;this.fps=60}
-  async load(){const D=this.D,bm=(k,t='image/webp')=>createImageBitmap(b64blob(D.art[k],t));
+  async load(){const D=this.D,bm=(k,t='image/webp')=>{const b=b64blob(D.art[k],t);return createImageBitmap(b,{premultiplyAlpha:'premultiply'}).catch(()=>createImageBitmap(b))};
     const I=this.I={};await Promise.all(['zombies','rover','cab','wheel','cars','spar','gate','cow','bottle','splat','gun','gunopen','animals'].map(async k=>{I[k]=await bm(k)}));
     this.crate();this.world.image('rover',I.rover);for(const k of['zombies','cars','cow','bottle','crate','gate','animals'])this.world.image(k,I[k]);this.world.rig('zombies',b64u8(D.rigb),D.rig);this.world.rig('animals',b64u8(D.anb),D.an);this.props();this.M=new Float32Array(216);
     this.tint();this.world.image('milkS',this.milk);this.world.image('bloodS',I.splat);this.reset(0);this.lum=1;this.layout();addEventListener('resize',()=>this.layout());addEventListener('orientationchange',()=>setTimeout(()=>this.layout(),260));this.input();this.world.stream(0);this.title()}
@@ -503,7 +510,7 @@ class Game{
     while(s<FINISH-160){const p=s/FINISH,r=Math.random();n++;
       const add=(ds,l,row,o={})=>E.push({k:'z',s:s+ds,l,row,...o});
       const any=anyone;
-      if(n===1){add(0,.6,0)}
+      if(n===1){add(0,.6,15)}
       else if(n===3){E.push({k:'crate',s,l:2.4});}
       else if(r<.24)for(let i=0,l=lane();i<1+p*2.4;i++)add(i*9,l+rnd(-.8,.8),any());
       else if(r<.38)for(let i=0,c=2+(p*2.4|0);i<c;i++)add(rnd(16),rnd(-2.6,6.4),any());
@@ -742,8 +749,8 @@ class Game{
   cover(x,im,W,H,z=1,ox=.5,oy=.5){const k=Math.max(W/im.width,H/im.height)*z,w=im.width*k,h=im.height*k,X=(W-w)*ox,Y=(H-h)*oy;x.drawImage(im,X,Y,w,h);return[X,Y,k]}
   drawTitle(){const[x,W,H]=this.flat(),t=this.t,im=this.I.gate,k=Math.max(W/im.width,H/im.height)*1.02,X=(W-im.width*k)*.5,Y=(H-im.height*k)*.72,w=this.world,r=w.W/W;x.clearRect(0,0,W,H);
     const P=(px,py)=>[X+px*k,Y+py*k];
-    if(!this.crowd)this.crowd=[[8,560,716,356,1],[1,985,704,330],[3,770,706,335,1],[0,880,728,384],[7,1095,722,365,1],[2,640,742,404],[4,480,736,388,1]].map(([row,px,py,h,fl])=>({rig:'zombies',row,px0:px,py0:py,h0:h,flip:fl&&row!==8,H:habit(row,0),B:new Float32Array(216)}));
-    for(const c of this.crowd){[c.px,c.py]=P(c.px0,c.py0).map(v=>v*r);c.hp=c.h0*k*r;pose(c.B,this.D.rig.z[c.row],c.H,.1,{t:t*1.15,walk:0,reach:.35+.35*Math.sin(t*.7+c.H.sd)})}
+    if(!this.crowd)this.crowd=[[9,700,688,300],[14,840,686,302],[10,1040,690,306,1],[8,560,712,340,1],[17,930,706,334],[13,770,708,338,1],[12,1105,716,350,1],[16,870,730,378],[15,985,734,384],[11,660,742,396],[4,480,736,388,1]].map(([row,px,py,h,fl])=>({rig:'zombies',row,px0:px,py0:py,h0:h,flip:fl&&row!==8,H:habit(row,0),B:new Float32Array(216)}));
+    for(const c of this.crowd){[c.px,c.py]=P(c.px0,c.py0).map(v=>v*r);c.hp=c.h0*k*r;pose(c.B,this.D.rig.z[c.row],c.H,.1,{t:t*1.15,walk:0,reach:(this.D.rig.z[c.row].down?.4:1)*(.35+.35*Math.sin(t*.7+c.H.sd))})}
     w.scene('gate',[X*r,Y*r,(X+im.width*k)*r,(Y+im.height*k)*r],this.crowd,[.74,.76,.79,1]);
     x.save();const g=x.createLinearGradient(0,0,W*.62,0);g.addColorStop(0,'rgba(8,14,12,.72)');g.addColorStop(1,'rgba(8,14,12,0)');x.fillStyle=g;x.fillRect(0,0,W,H);x.restore();
     const[a,b]=P(1330,935),hh=800*k,ww=hh*594/758,by=Math.sin(t*31)*.7*k;x.fillStyle='rgba(0,0,0,.42)';x.beginPath();x.ellipse(a,b-hh*.02,ww*.55,hh*.045,0,0,7);x.fill();x.drawImage(this.I.rover,594,0,594,758,a-ww/2,b-hh+by,ww,hh)}
